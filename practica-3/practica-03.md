@@ -47,9 +47,130 @@ Usá throw y catch cuando no hay ningún error, sino que querés cortar la ejecu
 
 3. ¿Para qué sirven `begin .. rescue .. else` y `ensure`? Pensá al menos 2 casos concretos en que usarías estas sentencias en un script Ruby.
 
+Begin: delimita el bloque donde se ejecuta la operacion principal que puede fallar.
+
+Rescue: captura y maneja excepciones lanzadas dentro de begin (o de else). Si se ejecuta, evita que el programa aborte sin control.
+
+Else: se ejecuta solo si begin termina sin lanzar excepciones. Sirve para correr el paso siguiente o el porcesamiento del resultado sin que sus propios errores queden disfrazados como fallos del begin.
+
+Ensure: se ejecuta siempre al salir del bloque (begin, rescue o else), haya ocurrido un error o no. Se usa para liberar recursos.
+
+Caso 1: Leer y parsear un archivo de configuración
+Al abrir un archivo JSON y parsearlo, conviene separar la apertura/lectura, el parseo exitoso y el cierre del archivo:
+
+require 'json'
+
+archivo = nil
+
+begin
+  archivo = File.open('config.json', 'r')
+  contenido = archivo.read
+rescue Errno::ENOENT
+  puts 'No se encontró config.json; se usarán valores por defecto.'
+  config = { 'reintentos' => 3 }
+rescue IOError => e
+  puts "Error de lectura en el archivo: #{e.message}"
+  config = { 'reintentos' => 3 }
+else
+  # Solo se ejecuta si leer el archivo no lanzó excepciones.
+  # Un JSON mal formado lanzará JSON::ParserError fuera del rescue anterior.
+  config = JSON.parse(contenido)
+  puts 'Configuración cargada correctamente.'
+ensure
+  # Se ejecuta siempre para no dejar el descriptor de archivo abierto.
+  archivo.close if archivo && !archivo.closed?
+end
+
+Caso 2: Procesar un lote de registros y registrar el fin del intento
+En un script que valida y procesa datos de entrada, else confirma el procesamiento cuando no hubo error de validación y ensure registra siempre que terminó el intento:
+
+def procesar_edad(entrada)
+  edad = Integer(entrada)
+  raise ArgumentError, 'La edad debe ser mayor o igual a 0' if edad < 0
+rescue ArgumentError => e
+  puts "Entrada inválida (#{entrada.inspect}): #{e.message}"
+else
+  puts "Edad válida registrada: #{edad} años."
+ensure
+  puts 'Fin de la validación del registro.'
+end
+
+procesar_edad('28')
+procesar_edad('-5')
+procesar_edad('abc')
+
 4. ¿Para qué sirve `retry`? ¿Cómo podés evitar caer en un loop infinito al usarla?
 
+Retry se usa dentro de una clausula rescue para volver a ejecutar el bloque begin desde el principio. Sirve para operaciones transitorias o recuperables donde un reintento puede funcionar.
+
+Si usás retry sin freno y la condición que provoca el error nunca cambia, el programa se queda reintentando para siempre. Para evitarlo, se usan contadores de intentos o límites de tiempo / reintentos:
+
+1 - Contador de intentos con límite máximo (max_intentos): incrementás un contador antes de hacer retry y dejás de reintentar (o relanzás la excepción con raise) al alcanzar el tope.
+
+2 - Pausa progresiva (backoff): agregás un sleep entre intentos para dar tiempo a que se libere el recurso externo.
+
+3 - Condición de corte explícita: solo hacés retry si el error es recuperable y aún quedan reintentos disponibles.
+
+
 5. ¿Para qué sirve `redo`? ¿Qué diferencias principales tiene con `retry`?
+
+redo sirve para repetir la iteracion actual de un bucle o bloque desde su primera linea, sin volver a evaluar la condicion del bucle ni avanzar al siguiente elemento.
+
+Cuando se ejecuta redo dentro de un blucle o dentro de un bloque iterador, el control salta directo al comienzo de esa misma iteracion.
+
+Diferencias principales entre redo y retry
+
+Dónde se usa 
+
+redo: Dentro de un bucle o iteración de bloque (each, times, while, loop, etc.)
+retry: Dentro de una cláusula rescue (manejo de excepciones).
+
+Qué repite
+
+redo : La iteración actual del bucle o bloque, desde su inicio.
+retry : Todo el bloque begin ... end (o método/bloque protegido) desde su primera línea.
+
+Relación con errores
+
+redo : Es control de flujo en bucles (puede usarse con o sin rescue).
+retry : Está pensado para reintentar tras capturar una excepción en rescue.
+
+Condición o elemento
+
+redo : No avanza al siguiente elemento ni reevalúa la cabecera del bucle
+retry : Reinicia desde el comienzo del begin y vuelve a ejecutar toda la lógica protegida.
+
+Con redo (repite el mismo paso dentro de una iteración):
+
+``` ruby
+["a", "b", "c"].each do |letra|
+  print "Procesando #{letra}: "
+  if letra == "b" && !defined?(@repetido)
+    @repetido = true
+    puts "reintentando '#{letra}'"
+    redo
+  end
+  puts "listo"
+end
+```
+
+Con retry (reintenta un begin completo al fallar):
+``` ruby
+intentos = 0
+begin
+  intentos += 1
+  raise "Error temporal" if intentos < 2
+  puts "Éxito en intento #{intentos}"
+rescue RuntimeError
+  retry
+end
+```
+
+Regla práctica
+
+Usá redo cuando querés volver a correr la iteración en curso de un bucle o bloque sin pasar al siguiente paso.
+
+Usá retry dentro de un rescue cuando querés volver a ejecutar desde el inicio del begin tras un error recuperable.
 
 6. Analizá y probá los siguientes métodos, que presentan una lógica similar, pero ubican el manejo de excepciones en distintas partes del código. ¿Qué resultado se obtiene en cada caso? ¿Por qué?
 
@@ -75,7 +196,7 @@ Usá throw y catch cuando no hay ningún error, sino que querés cortar la ejecu
 
    end
 
-   
+   Devuelve 0 pero no lo esta imprimiendo. Captura la excepcion con rescue al multiplicar nil por un valor. 
 
    def opcion_2
 
@@ -101,7 +222,9 @@ Usá throw y catch cuando no hay ningún error, sino que querés cortar la ejecu
 
    end
 
-   
+   Imprime 0 , en este caso se captura la excepcion manejandolo con rescue.
+
+
 
    def opcion_3
 
@@ -115,6 +238,7 @@ Usá throw y catch cuando no hay ningún error, sino que querés cortar la ejecu
 
    end
 
+    Lo mismo que el anterior pero se maneja la excepcion porque el fallo y el manejo estna incluidas en la misma instrucción.
    
 
    def opcion_4
@@ -128,7 +252,8 @@ Usá throw y catch cuando no hay ningún error, sino que querés cortar la ejecu
      puts c.inspect
 
    end
-
+  
+    Imprime el arreglo entero correctamente reemplazando los valores nil por cero, ya que se maneja la excepcion de la misma manera que el anterior.
    ```
 
 7. Suponé que tenés el siguiente script y se te pide que lo hagas *resiliente* (tolerante a fallos), intentando siempre que se pueda recuperar la situación y volver a intentar la operación que falló. Realizá las modificaciones que consideres necesarias para lograr que este script sea más robusto.
@@ -187,8 +312,90 @@ resultado \= numeros.map do |x| begin x / (x \- 1\) rescue ZeroDivisionError put
 
 puts 'El resultado es: %s' % resultado.join(', ')
 
+# Resolución
+
+```ruby
+
+cantidad = 0 
+
+while cantidad < 15 
+  puts 'Cuál es la cantidad de números que ingresará? Debe ser al menos 15' 
+  begin 
+    
+    cantidad = Integer(gets) 
+    rescue ArgumentError 
+      puts 'Entrada inválida. Ingrese un número válido:' 
+    retry 
+  end 
+end
+
+# Luego se almacenan los números
+
+numeros = 1.upto(cantidad).map do 
+  puts 'Ingrese un número' 
+  
+  begin 
+    numero = Integer(gets) 
+  rescue ArgumentError 
+    puts 'Entrada inválida. Ingrese un número válido:' 
+    retry 
+  end 
+end
+
+resultado = numeros.map do |x| begin 
+      x / (x \- 1\) 
+    rescue ZeroDivisionError 
+      puts 'No se puede dividir por cero. Ingrese un número diferente:' 
+    retry 
+  end 
+end
+
+puts 'El resultado es: %s' % resultado.join(', ')
+
+# Y finalmente se imprime cada número dividido por su número entero inmediato anterior
+
+
+puts 'El resultado es: %s' % resultado.join(', ')
+
+```
+
 8. Partiendo del script que modificaste en el inciso anterior, implementá una nueva clase de excepción que se utilice para indicar que la entrada del usuario no es un valor numérico entero válido. ¿De qué clase de la jerarquía de `Exception` heredaría?
 
+```ruby
+  class NotNumber < ArgumentError; end
+
+def leer_entero(mensaje)
+  loop do
+    puts mensaje
+    begin
+      return Integer(gets)
+    rescue ArgumentError
+      raise NotNumber, 'La entrada no es un número entero válido'
+    end
+  rescue NotNumber => e
+    puts "#{e.message}. Intentá nuevamente:"
+  end
+end
+
+cantidad = 0
+while cantidad < 15
+  cantidad = leer_entero('¿Cuál es la cantidad de números que ingresará? Debe ser al menos 15')
+end
+
+numeros = 1.upto(cantidad).map do |i|
+  leer_entero("Ingrese el número #{i} de #{cantidad}:")
+end
+
+resultado = numeros.map do |x|
+  while x == 1
+    puts 'No se puede dividir por cero (x - 1 sería 0). Ingrese otro número:'
+    x = leer_entero('Nuevo número:')
+  end
+  x / (x - 1)
+end
+
+puts 'El resultado es: %s' % resultado.join(', ')
+```
 
 9. Dado el siguiente código:
 
@@ -287,8 +494,43 @@ puts 'El resultado es: %s' % resultado.join(', ')
    ```
 
    1. Seguí el flujo de ejecución registrando la traza de impresiones que deja el programa, analizando por qué partes del código va pasando y justificando esos pasos.  
-   2. ¿Qué pasaría si se permuta, dentro de `fun3`, el manejador de excepciones para `RuntimeError` y el manejador de excepciones genérico (el que tiene el `rescue` vacío)?  
+
+Entrando a fun1 --> Primer puts de fun1.
+
+Entrando a fun2 --> Primer puts de fun2 llamado por fun1   
+
+Entrando a fun3 --> primer puts de fun3 llamado por fun2.
+Tratando excepción provocada en tiempo de ejecución --> se ejecuta intencionalmente en fun3.
+
+Ejecutando ensure de fun3 --> se ejecuta el ensure de fun3.
+
+Manejador de excepciones de fun1 --> vuelve al arbol de llamadas porque se detecto una excepcion. Ejecutando este mensaje.
+
+Ejecutando ensure de fun1 --> sigue aca porque se ejecuto el manejador de fun1.
+
+Manejador de excepciones de Main --> programa princiapl.-
+Corrección de x --> puts de linea 78.
+Entrando a fun1 --> vuelve a ejecutarse todo el bloque del PP por la instruccion retry con X = 1
+
+Entrando a fun2
+
+Entrando a fun3
+Tratando excepción provocada en tiempo de ejecución
+Ejecutando ensure de fun3
+
+Terminando fun2
+
+Ejecutando ensure de fun1
+
+Salida
+   2. ¿Qué pasaría si se permuta, dentro de `fun3`, el manejador de excepciones para `RuntimeError` y el manejador de excepciones genérico (el que tiene el `rescue` vacío)?
+   
+   Se ejecutaria el vacio.
+
    3. ¿El uso de `retry` afectaría el funcionamiento del programa si se mueve la línea `x = 0` dentro del segundo `begin` (inmediatamente antes de llamar a `fun1` con `x`)?  
+
+   Se volveria un bucle.
+   
 10. Implementá un método que reciba dos parámetros: un `String` que representa la ruta a un archivo y un bloque. El método deberá abrir el archivo indicado, leer su contenido y procesar cada linea del mismo con el bloque recibido, imprimiendo a la salida estándar el resultado de cada invocación al bloque.
 
 # Ejemplo de uso:
