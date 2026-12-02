@@ -1,0 +1,18 @@
+PATH
+  remote: ruby_2026
+  specs:
+    ruby_2026 (0.1.0)
+
+GEM
+  remote: https://rubygems.org/
+  specs:
+
+PLATFORMS
+  ruby
+  x86_64-linux
+
+DEPENDENCIES
+  ruby_2026!
+
+BUNDLED WITH
+   2.5.16

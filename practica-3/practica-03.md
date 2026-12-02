@@ -595,15 +595,117 @@ procesar\_archivo('/tmp/datos.txt') { |linea| Integer(linea) }
 
 11. ¿Qué es una *gema*? ¿Para qué sirve? ¿Qué estructura general suele tener?
 
-12. ¿Cuáles son las principales diferencias entre el comando `gem` y Bundler? ¿Hacen lo mismo?
+Una gema es un paquete o librería de software autocontenido que se puede distribuir e instalar fácilmente mediante RubyGems.
 
+¿Para qué sirve?
+
+#### Reutilizar código: 
+Evita reescribir soluciones comunes (autenticación, envío de correos, consultas a bases de datos, parsers, clientes HTTP).
+
+#### Extender aplicaciones y herramientas: 
+Permite añadir funcionalidades a scripts, aplicaciones web (como Ruby on Rails o Sinatra) o herramientas de línea de comandos (CLI).
+
+#### Gestionar versiones y dependencias: 
+Declara qué versión tiene la gema y de qué otras gemas depende, facilitando actualizaciones y entornos reproducibles (especialmente junto a Bundler).
+
+#### Distribuir ejecutables: 
+Muchas gemas incluyen comandos de terminal listos para usarse tras instalarse.
+
+### Estructura general de una gema
+Aunque una gema mínima puede tener muy pocos archivos, la convención estándar (generada, por ejemplo, con bundle gem nombre_gema) sigue este esquema:
+
+# Estructura general de una gema en Ruby
+
+```text
+nombre_gema/
+├── Gemfile                 # Dependencias para desarrollo y pruebas
+├── Rakefile                # Tareas automatizadas (tests, empaquetado, linters)
+├── README.md               # Documentación e instrucciones de uso
+├── LICENSE.txt             # Licencia de software (por ejemplo, MIT)
+├── nombre_gema.gemspec     # Metadatos, versión, autor, archivos y dependencias
+├── lib/
+│   ├── nombre_gema.rb      # Punto de entrada principal al hacer `require "nombre_gema"`
+│   └── nombre_gema/
+│       └── version.rb      # Constante con la versión de la gema (VERSION)
+├── exe/                    # Ejecutables opcionales de línea de comandos (o bin/)
+└── spec/ o test/           # Pruebas automatizadas (RSpec o Minitest)
+```
+
+## Descripción de archivos y carpetas
+
+* **`Gemfile`**: Dependencias para desarrollo y pruebas.
+* **`Rakefile`**: Tareas automatizadas (tests, empaquetado, linters).
+* **`README.md`**: Documentación e instrucciones de uso.
+* **`LICENSE.txt`**: Licencia de software (por ejemplo, MIT).
+* **`nombre_gema.gemspec`**: Metadatos, versión, autor, archivos y dependencias.
+* **`lib/`**: Código fuente principal de la gema.
+  * **`nombre_gema.rb`**: Punto de entrada principal al hacer `require "nombre_gema"`.
+  * **`nombre_gema/version.rb`**: Constante con la versión de la gema (`VERSION`).
+* **`exe/`**: Ejecutables opcionales de línea de comandos (o `bin/`).
+* **`spec/` o `test/`**: Pruebas automatizadas (RSpec o Minitest).
+
+
+12. ¿Cuáles son las principales diferencias entre el comando `gem` y Bundler? ¿Hacen lo mismo?
+``` text
+gem = gestor de paquetes individual.
+Bundler = gestor de dependencias de un proyecto completo.
+
+¿Qué es gem?
+
+gem es la herramienta que viene con RubyGems, el sistema oficial de distribución de bibliotecas de Ruby.
+
+Con gem instalas, eliminas o consultas gemas en tu sistema.
+
+Qué es Bundler?
+
+Bundler está pensado para administrar las dependencias de un proyecto específico.
+
+En lugar de instalar gemas una por una, declaras qué necesita tu proyecto en un archivo llamado Gemfile.
+
+```
 13. ¿Dónde almacenan las gemas que se instalan con el comando `gem`? ¿Y aquellas instaladas con el comando `bundle`?
 
     > Tip: `gem which` y `bundle show`.
 
+```
+gem install: instala en el directorio de gemas activo de Ruby (gem env home), ya sea a nivel de usuario, sistema o versión gestionada (rbenv, rvm, asdf, mise).
+
+bundle install: instala en el GEM_HOME activo o en la ruta configurada para Bundler (como vendor/bundle), asegurando exactamente las versiones del Gemfile.lock.
+
+```    
+
 14. ¿Para qué sirve el comando `gem server`? ¿Qué información podés obtener al usarlo?
 
+```    
+gem server inicia un servidor web local (por defecto en http://localhost:8808) para explorar en el navegador las gemas instaladas en tu máquina.
+
+Con él podés consultar:
+
+Listado de gemas instaladas y sus versiones disponibles.
+
+Documentación local (RDoc / RI) de las gemas que la tengan generada.
+
+Detalles básicos de cada gema, como resumen/descripción, dependencias y accesos a su documentación.
+
+```    
 15. Investigá un poco sobre *Semantic Versioning* (o *SemVer*). ¿Qué finalidad tiene? ¿Cómo se compone una versión? ¿Ante qué situaciones debería cambiarse cada una de sus partes?
+
+```
+Semantic Versioning (SemVer) es un estándar para nombrar versiones de software que comunica el impacto de los cambios y evita conflictos de dependencias (dependency hell).
+
+Composición
+Formato base: MAYOR.MENOR.PARCHE (MAJOR.MINOR.PATCH), ej. 2.4.1. Opcionalmente admite pre-lanzamiento (-alpha.1, -rc.1) y metadatos de compilación (+20261201).
+
+Cuándo cambiar cada parte
+MAYOR (X.0.0): Cambios incompatibles con versiones anteriores (breaking changes). Resetea MENOR y PARCHE a 0.
+
+MENOR (0.X.0): Funcionalidades nuevas retrocompatibles o marcas de deprecated sin romper compatibilidad. Resetea PARCHE a 0.
+
+PARCHE (0.0.X): Corrección de errores (bug fixes) retrocompatibles o mejoras internas sin cambios en la API pública.
+
+(Las versiones 0.y.z indican desarrollo inicial sin estabilidad garantizada.)
+
+```    
 
 16. Creá un proyecto para probar el uso de Bundler:
 
@@ -655,21 +757,49 @@ procesar\_archivo('/tmp/datos.txt') { |linea| Integer(linea) }
 
     2. ¿Para qué sirve la directiva `source` del `Gemfile`? ¿Cuántas veces puede estar en un mismo archivo? Muchas veces si se quiere, identifica donde buscar las gemas.
 
+    La directiva source en el Gemfile indica dónde (en qué servidor o repositorio de gemas) debe buscar Bundler para descargar o resolver las gemas.   Puede aparecer varias veces en un mismo Gemfile: se suele poner una fuente general (como source '[https://rubygems.org](https://rubygems.org)') y, si hace falta, definir fuentes adicionales de forma individual por gema (source:) o mediante bloques source '...' do ... end para un grupo de gemas. 
+
     3. Acorde a cómo agregaste la gema `colorputs`, ¿qué versión se instaló de la misma? Si mañana se publicara la versión `7.3.2`, ¿esta se instalaría en tu proyecto? ¿Por qué? ¿Cómo podrías limitar esto y hacer que sólo se instalen *releases* de la gema en las que no cambie la *versión mayor* de la misma con respecto a la que tenés instalada ahora?
+
+    Qué versión se instaló: Al declarar solo gem 'colorputs' sin restricción de versión, Bundler instala la última versión estable disponible en ese momento (la cual queda fijada en el Gemfile.lock).
+
+    ¿Se instalaría la 7.3.2 si sale mañana?:
+
+    No automáticamente al ejecutar bundle install (porque Gemfile.lock mantiene la versión que ya instalaste).
+
+    Sí, si ejecutás bundle update colorputs (o bundle update), porque en el Gemfile no pusiste ningún límite de versión.
+
+    Cómo limitar para que no cambie la versión mayor: Usando el operador pesimista (~>) indicando solo MAYOR.MENOR de tu versión actual. Por ejemplo, si tenés instalada la 1.2.0 (o 0.2.0):
+    ``` ruby    
+    gem 'colorputs', '~> 1.2' # permite >= 1.2 y < 2.0 (no sube la versión mayor) 
+
+    ```    
 
     4. ¿Qué ocurrió la primera vez que ejecutaste `prueba.rb`? ¿Por qué?
 
+    Dio error porque no estaba instalada la gema.
+
     5. ¿Qué cambió al ejecutar `bundle install`?
+
+    Se instalaron las gemas definidas en Gemfile.
 
     6. ¿Qué diferencia hay entre `bundle install` y `bundle update`?
 
 bundle install se utiliza para instalar gemas según las versiones registradas en el Gemfile.lock, mientras que bundle update se utiliza para actualizar las gemas a las versiones más recientes que cumplan con las restricciones especificadas en el Gemfile.
 
 ```
-18. ¿Qué ocurrió al ejecutar `prueba_dos.rb` de las distintas formas enunciadas? ¿Por
-   qué? ¿Cómo modificarías el archivo `prueba_dos.rb` para que funcione correctamente
-   sin importar de cuál de las dos maneras indicadas es ejecutado?
+18. ¿Qué ocurrió al ejecutar `prueba_dos.rb` de las distintas formas enunciadas? ¿Por qué? ¿Cómo modificarías el archivo `prueba_dos.rb` para que funcione correctamente sin importar de cuál de las dos maneras indicadas es ejecutado?
 
+De la primer forma dio error. De la segunda anduvo. 
+
+Al ejecutar ruby archivo.rb a secas, Ruby no carga automáticamente la gema Bundler ni prepara el entorno de dependencias del proyecto, por lo que Bundler.require falla (además de que en tu ejemplo falta require 'bundler' antes de Bundler.require).
+
+¿Por qué ocurre la diferencia?
+Con ruby archivo.rb: Ruby arranca sin configurar el load path ni las versiones exactas fijadas en Gemfile y Gemfile.lock (y sin haber hecho require 'bundler'), por lo que no encuentra la constante Bundler ni las gemas instaladas vía Bundler como colorputs.
+
+Con bundle exec ruby archivo.rb: Bundler configura el entorno de Ruby según el Gemfile y Gemfile.lock del proyecto y ejecuta el script dentro de ese contexto.
+
+Agregue require
 
 19. Desarrollá una gema que empaquete toda la funcionalidad implementada en el módulo `Countable` que desarrollaste en la práctica anterior. Llamala con algún nombre distintivo y único. Por ejemplo, podrías llamarla `ruby_2026`.  
     La forma de usarla sería algo similar a esto:  
